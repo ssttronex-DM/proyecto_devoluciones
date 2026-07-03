@@ -1,0 +1,46 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Función helper para verificar si el usuario es gestor o administrador
+    function esGestorOAdmin() {
+      return request.auth != null && 
+        exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)) &&
+        (get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'GESTOR' ||
+         get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'ADMINISTRADOR');
+    }
+
+    // Función helper para verificar si el usuario es administrador
+    function esAdmin() {
+      return request.auth != null && 
+        (request.auth.token.email == 'ssttronex@gsuite.tronex.com' ||
+        (exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'ADMINISTRADOR'));
+    }
+
+    match /devoluciones/{devolucionId} {
+      allow create: if false; // Creación centralizada en Cloud Functions
+      allow get: if true; // Permite a cualquiera leer una devolución por su ID
+      allow list, update, delete: if esGestorOAdmin(); // Restringe listado general
+    }
+    
+    match /mail/{mailId} {
+      allow read, write: if esGestorOAdmin();
+    }
+    
+    match /usuarios/{userId} {
+      // Solo el dueño, gestores o admins pueden leer los datos del usuario
+      allow read: if request.auth != null && (request.auth.uid == userId || esGestorOAdmin());
+      
+      // Al crear un usuario, asegurar que no asigne roles elevados y obligar rol CLIENTE (o sin rol)
+      allow create: if request.auth != null && request.auth.uid == userId 
+                    && (!request.resource.data.keys().hasAny(['rol']) || request.resource.data.rol == 'CLIENTE');
+                    
+      // Al actualizar un usuario, garantizar que el rol enviado sea idéntico al existente (Privilege Escalation protection)
+      allow update: if request.auth != null && request.auth.uid == userId
+                    && request.resource.data.rol == resource.data.rol;
+                    
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}

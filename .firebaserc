@@ -1,0 +1,18 @@
+{
+  "projects": {
+    "default": "gestion-devoluciones-co"
+  },
+  "targets": {
+    "gestion-devoluciones-co": {
+      "hosting": {
+        "devoluciones-publico": [
+          "cliente-site"
+        ],
+        "devoluciones-admin": [
+          "gestor-site"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}

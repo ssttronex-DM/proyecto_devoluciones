@@ -1,0 +1,60 @@
+{
+  "firestore": {
+    "rules": "firebase/firestore.rules",
+    "indexes": "firebase/firestore.indexes.json"
+  },
+  "storage": {
+    "rules": "firebase/storage.rules"
+  },
+  "functions": [
+    {
+      "source": "services/devoluciones",
+      "codebase": "default",
+      "ignore": ["node_modules", ".git", "firebase-debug.log", "firestore-debug.log"]
+    },
+    {
+      "source": "services/notificaciones",
+      "codebase": "notificaciones",
+      "ignore": ["node_modules", ".git", "firebase-debug.log", "firestore-debug.log"]
+    }
+  ],
+  "auth": {
+    "providers": {
+      "emailPassword": {
+        "enabled": true
+      }
+    }
+  },
+  "hosting": [
+    {
+      "target": "cliente",
+      "public": "web/cliente/dist",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "rewrites": [
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
+      ]
+    },
+    {
+      "target": "gestor",
+      "public": "web/gestor/dist",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "rewrites": [
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
+      ]
+    }
+  ]
+}

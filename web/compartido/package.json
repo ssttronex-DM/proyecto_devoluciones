@@ -1,0 +1,11 @@
+{
+  "name": "@devoluciones/compartido",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./nucleo/*": "./nucleo/*.js",
+    "./componentes/*": "./componentes/*.jsx",
+    "./estilos/*": "./estilos/*.css"
+  }
+}

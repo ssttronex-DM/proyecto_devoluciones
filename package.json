@@ -1,0 +1,8 @@
+{
+  "name": "proyecto-devoluciones",
+  "private": true,
+  "workspaces": [
+    "services/*",
+    "web/*"
+  ]
+}

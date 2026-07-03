@@ -1,0 +1,11 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /facturas/{allPaths=**} {
+      allow read, write: if true;
+    }
+    match /evidencias/{allPaths=**} {
+      allow read, write: if true;
+    }
+  }
+}
