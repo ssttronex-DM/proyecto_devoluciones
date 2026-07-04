@@ -3,6 +3,7 @@ const admin = require("firebase-admin");
 
 admin.initializeApp();
 const db = admin.firestore();
+const clientUrl = process.env.CLIENT_URL || "https://tu-dominio.com";
 
 /**
  * Trigger onUpdate: Escucha cambios en el documento y detecta transiciones de estado.
@@ -217,7 +218,7 @@ exports.onUpdateDevolucionEmail = onDocumentUpdated("devoluciones/{devolucionId}
 <body>
   <div class="container">
     <div class="header">
-      <img src="http://localhost:5173/assets/logo-tronex-blanco.png" alt="TRONEX Logo" width="140" style="margin-bottom: 15px; display: inline-block;" />
+      <img src="${clientUrl}/assets/logo-tronex-blanco.png" alt="TRONEX Logo" width="140" style="margin-bottom: 15px; display: inline-block;" />
       <h1>ACTUALIZACIÓN DE ESTADO</h1>
     </div>
     <div class="content">
@@ -237,7 +238,7 @@ exports.onUpdateDevolucionEmail = onDocumentUpdated("devoluciones/{devolucionId}
       ${instruccionesEnvio}
 
       <div class="btn-container">
-        <a href="http://localhost:5173/estado?tracking=${trackingCode}" class="btn">Seguir mi Devolución</a>
+        <a href="${clientUrl}/estado?tracking=${trackingCode}" class="btn">Seguir mi Devolución</a>
       </div>
     </div>
     <div class="footer">
@@ -254,7 +255,7 @@ exports.onUpdateDevolucionEmail = onDocumentUpdated("devoluciones/{devolucionId}
             from: "ssttronex@gsuite.tronex.com",
             message: {
                 subject: `Actualización de tu Devolución - ${trackingCode}`,
-                text: `Hola ${responsable}, el estado de tu devolución ${trackingCode} ha cambiado a ${estadoLabel}. Detalle: "${comentarioReciente}". Consúltala en http://localhost:5173/estado?tracking=${trackingCode}`,
+                text: `Hola ${responsable}, el estado de tu devolución ${trackingCode} ha cambiado a ${estadoLabel}. Detalle: "${comentarioReciente}". Consúltala en ${clientUrl}/estado?tracking=${trackingCode}`,
                 html: emailHtml
             }
         });
@@ -420,7 +421,7 @@ exports.onAsignacionSeguimientoEmail = onDocumentUpdated("devoluciones/{devoluci
 <body>
   <div class="container">
     <div class="header">
-      <img src="http://localhost:5173/assets/logo-tronex-blanco.png" alt="TRONEX Logo" width="140" style="margin-bottom: 15px; display: inline-block;" />
+      <img src="${clientUrl}/assets/logo-tronex-blanco.png" alt="TRONEX Logo" width="140" style="margin-bottom: 15px; display: inline-block;" />
       <h1>GESTIÓN DE DEVOLUCIONES</h1>
     </div>
     <div class="content">
@@ -446,7 +447,7 @@ exports.onAsignacionSeguimientoEmail = onDocumentUpdated("devoluciones/{devoluci
       </div>
 
       <div class="btn-container">
-        <a href="http://localhost:5173/estado?tracking=${trackingCode}" class="btn">Consultar Estado de Devolución</a>
+        <a href="${clientUrl}/estado?tracking=${trackingCode}" class="btn">Consultar Estado de Devolución</a>
       </div>
     </div>
     <div class="footer">

@@ -20,20 +20,24 @@ const DevolucionSchema = z.object({
   cabecera: z.object({
     nit: z.string().min(1, "NIT es requerido").max(50, "NIT demasiado largo"),
     razonSocial: z.string().min(1, "Razón social es requerida").max(200, "Razón social demasiado larga"),
+    responsable: z.string().min(1, "Responsable es requerido").max(200).optional(),
+    telefono: z.string().min(1, "Teléfono es requerido").max(50).optional(),
     correo: z.string().email("Correo electrónico inválido").max(100, "Correo demasiado largo"),
     ciudad: z.string().optional()
   }),
+  factura_url: z.string().url("URL de factura inválida").optional(),
   productos: z.array(z.object({
     codigo: z.string().min(1, "Código de producto es requerido").max(50),
     descripcion: z.string().min(1, "Descripción es requerida").max(200),
     serial_of_the_item_lot: z.string().min(1, "Serial o lote es requerido").max(100),
     causa: z.string().min(1, "Causa es requerida").max(100),
-    cantidad: z.number().int().positive()
+    fotos: z.array(z.string().url("Debe ser una URL válida")).max(3, "Máximo 3 fotos").optional()
   })).min(1, "Debe incluir al menos un producto"),
   observaciones: z.string().max(1000).optional(),
   novedad: z.string().max(1000).optional(),
   recaptchaToken: z.string().min(1, "Token de reCAPTCHA es requerido")
 });
+exports.DevolucionSchema = DevolucionSchema;
 
 /**
  * Función Callable: registrarDevolucion

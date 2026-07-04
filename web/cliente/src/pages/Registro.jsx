@@ -39,7 +39,8 @@ const Registro = () => {
     const file = e.target.files[0];
     if (file) {
       if (file.size > 5 * 1024 * 1024) {
-        alert("La factura excede el límite de 5MB.");
+        setErrorGlobal("La factura excede el límite de 5MB.");
+        window.scrollTo(0, 0);
         e.target.value = null;
         return;
       }
@@ -70,14 +71,16 @@ const Registro = () => {
     // Validar cantidad
     const product = productos.find(p => p.id === id);
     if (product.fotos.length + files.length > 3) {
-      alert("Máximo 3 fotos por producto.");
+      setErrorGlobal("Máximo 3 fotos por producto.");
+      window.scrollTo(0, 0);
       return;
     }
 
     // Validar peso
     const validFiles = files.filter(f => {
       if (f.size > 3 * 1024 * 1024) {
-        alert(`El archivo ${f.name} excede el límite de 3MB.`);
+        setErrorGlobal(`El archivo ${f.name} excede el límite de 3MB.`);
+        window.scrollTo(0, 0);
         return false;
       }
       return true;
