@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { doc, getDoc, onSnapshot, updateDoc, arrayUnion } from 'firebase/firestore';
+import { doc, onSnapshot, updateDoc, arrayUnion } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import LayoutBase from '@devoluciones/compartido/componentes/LayoutBase';
-import { auth, db } from '@devoluciones/compartido/nucleo/firebase';
-import { signOut } from 'firebase/auth';
+import { db, storage } from '@devoluciones/compartido/nucleo/firebase';
+import { useAuth } from '../auth/AuthProvider';
 import { 
   ArrowLeft, User, Mail, Phone, FileText, CheckCircle2, 
   AlertTriangle, Clock, Lock, ShieldCheck, Sparkles, 
@@ -25,8 +25,8 @@ const DetalleGestion = () => {
   const navigate = useNavigate();
   
   // Auth & Profile states
-  const [user, setUser] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const { currentUser, userRole, loading: authLoading } = useAuth();
+  const user = currentUser ? { ...currentUser, profile: { rol: userRole, nombre: currentUser.displayName, email: currentUser.email } } : null;
   
   // Data states
   const [devolucion, setDevolucion] = useState(null);
@@ -45,41 +45,9 @@ const DetalleGestion = () => {
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [validationError, setValidationError] = useState('');
   const [lightboxImage, setLightboxImage] = useState(null);
+  const [downloadUrls, setDownloadUrls] = useState({});
 
-  // 1. Proteger Acceso y Verificar Rol
-  useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged(async (currentUser) => {
-      if (!currentUser) {
-        navigate('/login');
-      } else {
-        try {
-          const userDocRef = doc(db, 'usuarios', currentUser.uid);
-          const userDoc = await getDoc(userDocRef);
-          
-          if (userDoc.exists()) {
-            const userData = userDoc.data();
-            if (userData.rol === 'GESTOR' || userData.rol === 'ADMINISTRADOR') {
-              setUser({ ...currentUser, profile: userData });
-            } else {
-              await signOut(auth);
-              navigate('/login');
-            }
-          } else {
-            await signOut(auth);
-            navigate('/login');
-          }
-        } catch (err) {
-          console.error("Error al validar rol:", err);
-          await signOut(auth);
-          navigate('/login');
-        }
-      }
-      setAuthLoading(false);
-    });
-    return () => unsubscribe();
-  }, [navigate]);
-
-  // 2. Cargar Devolución en Tiempo Real (onSnapshot / Reactividad)
+  // 1. Cargar Devolución en Tiempo Real (onSnapshot / Reactividad)
   useEffect(() => {
     if (authLoading || !user || !id) return;
 
@@ -121,6 +89,40 @@ const DetalleGestion = () => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  // 3.5 Fetch download URLs para rutas relativas
+  useEffect(() => {
+    if (!devolucion) return;
+    const fetchUrls = async () => {
+      const urlsToFetch = [];
+      if (devolucion.factura_url && !devolucion.factura_url.startsWith('http')) {
+        urlsToFetch.push(devolucion.factura_url);
+      }
+      if (devolucion.productos) {
+        devolucion.productos.forEach(p => {
+          if (p.fotos) {
+            p.fotos.forEach(f => {
+              if (typeof f === 'string' && !f.startsWith('http')) {
+                urlsToFetch.push(f);
+              }
+            });
+          }
+        });
+      }
+
+      for (const path of urlsToFetch) {
+        if (!downloadUrls[path]) {
+          try {
+            const url = await getDownloadURL(ref(storage, path));
+            setDownloadUrls(prev => ({ ...prev, [path]: url }));
+          } catch (e) {
+            console.error('Error fetching download URL for', path, e);
+          }
+        }
+      }
+    };
+    fetchUrls();
+  }, [devolucion, downloadUrls]);
 
   // 4. Guardar cambios en Firestore con validaciones (CA2)
   const handleSave = async (e) => {
@@ -220,6 +222,7 @@ const DetalleGestion = () => {
 
   return (
     <LayoutBase 
+      usuario={user}
       customHeaderLeft={
         <button 
           onClick={() => navigate('/dashboard')} 
@@ -384,7 +387,7 @@ const DetalleGestion = () => {
                     </div>
                   </div>
                   <a 
-                    href={devolucion.factura_url} 
+                    href={downloadUrls[devolucion.factura_url] || devolucion.factura_url} 
                     target="_blank" 
                     rel="noreferrer" 
                     className="btn btn-primary"
@@ -484,7 +487,10 @@ const DetalleGestion = () => {
                         {productPhotos.length > 0 ? (
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '0.75rem' }}>
                             {productPhotos.map((foto, fIdx) => {
-                              const fotoUrl = typeof foto === 'string' ? foto : URL.createObjectURL(foto);
+                              let fotoUrl = typeof foto === 'string' ? foto : URL.createObjectURL(foto);
+                              if (typeof foto === 'string' && downloadUrls[foto]) {
+                                fotoUrl = downloadUrls[foto];
+                              }
                               return (
                                 <div 
                                   key={fIdx}

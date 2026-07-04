@@ -1,10 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import { app } from '@devoluciones/compartido/nucleo/firebase';
+import { httpsCallable } from 'firebase/functions';
+import { app, functions } from '@devoluciones/compartido/nucleo/firebase';
 import { Search, Package, Clock, AlertCircle } from 'lucide-react';
-
-const functions = getFunctions(app);
 
 const Estado = () => {
   const [searchParams] = useSearchParams();

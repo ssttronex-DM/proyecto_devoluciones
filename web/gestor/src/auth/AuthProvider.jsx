@@ -1,5 +1,11 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
+import { 
+  onAuthStateChanged, 
+  signInWithPopup, 
+  GoogleAuthProvider, 
+  OAuthProvider, 
+  signOut 
+} from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from '@devoluciones/compartido/nucleo/firebase';
 
@@ -12,10 +18,54 @@ export const AuthProvider = ({ children }) => {
   const [userRole, setUserRole] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const validateDomain = (email) => {
+    if (!email) return false;
+    const domain = email.split('@')[1]?.toLowerCase();
+    return domain === 'tronex.com' || domain === 'gsuite.tronex.com';
+  };
+
+  const loginWithGoogle = async () => {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const result = await signInWithPopup(auth, provider);
+    
+    if (!validateDomain(result.user.email)) {
+      await signOut(auth);
+      throw new Error('Acceso denegado: Solo cuentas corporativas TRONEX son permitidas.');
+    }
+    return result.user;
+  };
+
+  const loginWithMicrosoft = async () => {
+    const provider = new OAuthProvider('microsoft.com');
+    const tenantId = import.meta.env.VITE_MICROSOFT_TENANT_ID;
+    
+    provider.setCustomParameters({
+      prompt: 'select_account',
+      ...(tenantId ? { tenant: tenantId } : {})
+    });
+
+    const result = await signInWithPopup(auth, provider);
+    
+    if (!validateDomain(result.user.email)) {
+      await signOut(auth);
+      throw new Error('Acceso denegado: Solo cuentas corporativas TRONEX son permitidas.');
+    }
+    return result.user;
+  };
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
-        // Consultar el rol en firestore
+        // Validación de dominio extra por seguridad en el cambio de estado
+        if (!validateDomain(user.email)) {
+          await signOut(auth);
+          setCurrentUser(null);
+          setUserRole(null);
+          setLoading(false);
+          return;
+        }
+
         try {
           const userDocRef = doc(db, 'usuarios', user.uid);
           const userDoc = await getDoc(userDocRef);
@@ -23,7 +73,6 @@ export const AuthProvider = ({ children }) => {
           if (userDoc.exists()) {
             setUserRole(userDoc.data().rol);
           } else {
-            // El usuario no existe en la BD, crearlo como PENDIENTE
             await setDoc(userDocRef, {
               email: user.email,
               rol: 'PENDIENTE',
@@ -49,7 +98,10 @@ export const AuthProvider = ({ children }) => {
   const value = {
     currentUser,
     userRole,
-    loading
+    loading,
+    loginWithGoogle,
+    loginWithMicrosoft,
+    logout: () => signOut(auth)
   };
 
   return (

@@ -2,7 +2,12 @@ import React from 'react';
 import { Outlet, Link } from 'react-router-dom';
 import Logo from './Logo';
 
-const LayoutBase = ({ rightNav, customHeaderLeft, children }) => {
+const capitalizeRole = (rol) => {
+  if (!rol) return 'Usuario';
+  return rol.charAt(0).toUpperCase() + rol.slice(1).toLowerCase();
+};
+
+const LayoutBase = ({ rightNav, customHeaderLeft, usuario, children }) => {
   return (
     <div className="min-h-screen flex flex-col" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       {/* Header */}
@@ -17,7 +22,18 @@ const LayoutBase = ({ rightNav, customHeaderLeft, children }) => {
           </div>
 
           <nav style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-            {rightNav || <Link to="/" className="btn btn-outline" style={{ border: 'none' }}>Inicio</Link>}
+            {usuario && (
+              <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                <span style={{ fontSize: '0.875rem', fontWeight: 600, display: 'block', color: 'var(--color-text-main)', lineHeight: '1.2' }}>
+                  {capitalizeRole(usuario.profile?.rol || usuario.rol)}
+                </span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', display: 'block', marginTop: '0.2rem' }}>
+                  {usuario.profile?.email || usuario.email}
+                </span>
+              </div>
+            )}
+            {usuario && rightNav && <div style={{ width: '1px', height: '30px', backgroundColor: 'var(--color-border)' }}></div>}
+            {rightNav || (!usuario && <Link to="/" className="btn btn-outline" style={{ border: 'none' }}>Inicio</Link>)}
           </nav>
         </div>
       </header>

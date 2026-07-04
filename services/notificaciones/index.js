@@ -3,7 +3,7 @@ const admin = require("firebase-admin");
 
 admin.initializeApp();
 const db = admin.firestore();
-const clientUrl = process.env.CLIENT_URL || "https://tu-dominio.com";
+const clientUrl = process.env.CLIENT_URL || "https://gestion-devoluciones-co.web.app";
 
 /**
  * Trigger onUpdate: Escucha cambios en el documento y detecta transiciones de estado.
@@ -218,7 +218,7 @@ exports.onUpdateDevolucionEmail = onDocumentUpdated("devoluciones/{devolucionId}
 <body>
   <div class="container">
     <div class="header">
-      <img src="${clientUrl}/assets/logo-tronex-blanco.png" alt="TRONEX Logo" width="140" style="margin-bottom: 15px; display: inline-block;" />
+      <img src="https://gestion-devoluciones-co.web.app/assets/logo-tronex-blanco.png" alt="Logo Tronex" width="150" style="display:block; border:0; margin: 0 auto 15px auto;" />
       <h1>ACTUALIZACIÓN DE ESTADO</h1>
     </div>
     <div class="content">
@@ -421,7 +421,7 @@ exports.onAsignacionSeguimientoEmail = onDocumentUpdated("devoluciones/{devoluci
 <body>
   <div class="container">
     <div class="header">
-      <img src="${clientUrl}/assets/logo-tronex-blanco.png" alt="TRONEX Logo" width="140" style="margin-bottom: 15px; display: inline-block;" />
+      <img src="https://gestion-devoluciones-co.web.app/assets/logo-tronex-blanco.png" alt="Logo Tronex" width="150" style="display:block; border:0; margin: 0 auto 15px auto;" />
       <h1>GESTIÓN DE DEVOLUCIONES</h1>
     </div>
     <div class="content">

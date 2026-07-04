@@ -1,79 +1,18 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { signInWithEmailAndPassword, signOut, OAuthProvider, signInWithPopup } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { auth, db } from '@devoluciones/compartido/nucleo/firebase';
-import { Lock, Mail, AlertCircle, PackageSearch, ArrowRight } from 'lucide-react';
+import { db } from '@devoluciones/compartido/nucleo/firebase';
+import { useAuth } from '../auth/AuthProvider';
+import { AlertCircle, PackageSearch } from 'lucide-react';
 
 const Login = () => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
+  const { loginWithGoogle, loginWithMicrosoft } = useAuth();
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-
+  const handleLoginSuccess = async (user) => {
     try {
-      // 1. Iniciar sesión con Auth
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      const user = userCredential.user;
-
-      // 2. Verificar rol en la colección 'usuarios' de Firestore
-      const userDocRef = doc(db, 'usuarios', user.uid);
-      const userDoc = await getDoc(userDocRef);
-
-      if (userDoc.exists()) {
-        const userData = userDoc.data();
-        if (userData.rol === 'GESTOR' || userData.rol === 'ADMINISTRADOR') {
-          // Acceso autorizado
-          navigate('/dashboard');
-        } else if (userData.rol === 'PENDIENTE') {
-          navigate('/en-espera');
-        } else {
-          // Rol no autorizado
-          await signOut(auth);
-          setError('Acceso denegado. No tienes permisos válidos.');
-        }
-      } else {
-        // Documento no existe en Firestore, el AuthProvider lo creará y establecerá en PENDIENTE
-        // Redirigimos a en-espera para que el AuthProvider tenga tiempo de crearlo
-        navigate('/en-espera');
-      }
-    } catch (err) {
-      console.error(err);
-      let errorMsg = 'Error al iniciar sesión. Por favor, verifica tus datos.';
-      if (err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
-        errorMsg = 'Correo o contraseña incorrectos.';
-      } else if (err.code === 'auth/invalid-email') {
-        errorMsg = 'El formato del correo no es válido.';
-      }
-      setError(errorMsg);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleMicrosoftLogin = async () => {
-    setError('');
-    setLoading(true);
-
-    try {
-      const provider = new OAuthProvider('microsoft.com');
-      const tenantId = import.meta.env.VITE_MICROSOFT_TENANT_ID;
-      
-      provider.setCustomParameters({
-        prompt: 'select_account',
-        ...(tenantId ? { tenant: tenantId } : {})
-      });
-
-      const userCredential = await signInWithPopup(auth, provider);
-      const user = userCredential.user;
-
-      // Verificar rol en la colección 'usuarios' de Firestore
       const userDocRef = doc(db, 'usuarios', user.uid);
       const userDoc = await getDoc(userDocRef);
 
@@ -84,28 +23,36 @@ const Login = () => {
         } else if (userData.rol === 'PENDIENTE') {
           navigate('/en-espera');
         } else {
-          await signOut(auth);
           setError('Acceso denegado. No tienes permisos válidos.');
         }
       } else {
-        // El AuthProvider creará el documento
+        // El AuthProvider ya habrá creado el documento o lo creará
         navigate('/en-espera');
       }
     } catch (err) {
       console.error(err);
-      let errorMsg = 'Error al iniciar sesión con Microsoft.';
-      if (err.code === 'auth/popup-closed-by-user') {
-        errorMsg = 'La ventana de inicio de sesión fue cerrada.';
-      } else if (err.code === 'auth/popup-blocked') {
-        errorMsg = 'El navegador bloqueó la ventana emergente de inicio de sesión.';
+      setError('Error al verificar permisos.');
+    }
+  };
+
+  const handleProviderLogin = async (providerName) => {
+    setError('');
+    setLoading(true);
+    try {
+      let user;
+      if (providerName === 'google') {
+        user = await loginWithGoogle();
+      } else {
+        user = await loginWithMicrosoft();
       }
-      setError(errorMsg);
+      await handleLoginSuccess(user);
+    } catch (err) {
+      console.error(err);
+      setError(err.message || `Error al iniciar sesión con ${providerName}.`);
     } finally {
       setLoading(false);
     }
   };
-
-
 
   return (
     <div style={{
@@ -113,7 +60,7 @@ const Login = () => {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: 'var(--color-bg-base)', // Fondo negro puro para un look premium oscuro
+      backgroundColor: 'var(--color-bg-base)',
       backgroundImage: 'radial-gradient(circle at 10% 20%, rgba(229, 9, 20, 0.08) 0%, transparent 40%)',
       padding: '1rem',
       color: 'var(--color-text-main)'
@@ -121,26 +68,27 @@ const Login = () => {
       <div className="animate-fade-in" style={{ width: '100%', maxWidth: '440px' }}>
         
         {/* Logo / Branding */}
-        <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+        <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
           <div style={{ 
             display: 'inline-flex', 
             alignItems: 'center', 
             justifyContent: 'center', 
-            width: '60px', 
-            height: '60px', 
-            borderRadius: '16px', 
+            width: '64px', 
+            height: '64px', 
+            borderRadius: '20px', 
             backgroundColor: 'rgba(229, 9, 20, 0.1)', 
             border: '1px solid rgba(229, 9, 20, 0.3)',
             color: 'var(--color-primary)',
-            marginBottom: '1rem'
+            marginBottom: '1.25rem',
+            boxShadow: '0 0 20px rgba(229, 9, 20, 0.2)'
           }}>
-            <PackageSearch size={32} />
+            <PackageSearch size={34} />
           </div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.025em', marginBottom: '0.5rem', color: 'var(--color-text-main)' }}>
+          <h1 style={{ fontSize: '2rem', fontWeight: 800, letterSpacing: '-0.025em', marginBottom: '0.75rem', color: 'var(--color-text-main)' }}>
             Portal del Gestor
           </h1>
-          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
-            Ingresa para gestionar solicitudes en tiempo real.
+          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.95rem', maxWidth: '300px', margin: '0 auto' }}>
+            Acceso exclusivo para colaboradores autorizados de Tronex.
           </p>
         </div>
 
@@ -148,127 +96,89 @@ const Login = () => {
         {error && (
           <div style={{ 
             padding: '1rem', 
-            backgroundColor: 'rgba(229, 9, 20, 0.15)', 
-            border: '1px solid rgba(229, 9, 20, 0.3)',
-            color: '#ff5c5c', 
-            borderRadius: 'var(--radius-md)', 
-            marginBottom: '1.5rem', 
+            backgroundColor: 'rgba(229, 9, 20, 0.12)', 
+            border: '1px solid rgba(229, 9, 20, 0.2)',
+            color: '#ff6b6b', 
+            borderRadius: 'var(--radius-lg)', 
+            marginBottom: '2rem', 
             display: 'flex', 
             alignItems: 'flex-start', 
-            gap: '0.75rem',
-            fontSize: '0.875rem'
+            gap: '0.875rem',
+            fontSize: '0.9rem',
+            lineHeight: '1.4'
           }}>
-            <AlertCircle size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
+            <AlertCircle size={20} style={{ flexShrink: 0, marginTop: '1px' }} />
             <div>{error}</div>
           </div>
         )}
 
         {/* Login Card */}
         <div style={{
-          backgroundColor: 'var(--color-surface)', // Gris ultra oscuro para la tarjeta
+          backgroundColor: 'var(--color-surface)',
           border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-xl)',
-          padding: '2rem',
-          boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 10px 10px -5px rgba(0, 0, 0, 0.4)'
+          borderRadius: 'var(--radius-2xl)',
+          padding: '2.5rem',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '1rem'
         }}>
-          <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            
-            {/* Correo */}
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label" style={{ color: 'var(--color-text-muted)', fontSize: '0.8rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Correo Electrónico
-              </label>
-              <div style={{ position: 'relative' }}>
-                <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }}>
-                  <Mail size={18} />
-                </span>
-                <input 
-                  type="email" 
-                  className="form-input" 
-                  placeholder="gestor@empresa.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  style={{
-                    backgroundColor: 'var(--color-surface)',
-                    border: '1px solid var(--color-border)',
-                    color: 'var(--color-text-main)',
-                    paddingLeft: '40px'
-                  }}
-                  required 
-                  disabled={loading}
-                />
-              </div>
-            </div>
+          
+          <p style={{ 
+            textAlign: 'center', 
+            fontSize: '0.85rem', 
+            color: 'var(--color-text-muted)', 
+            fontWeight: 600, 
+            textTransform: 'uppercase', 
+            letterSpacing: '0.1em',
+            marginBottom: '0.5rem'
+          }}>
+            Selecciona tu cuenta corporativa
+          </p>
 
-            {/* Contraseña */}
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label" style={{ color: 'var(--color-text-muted)', fontSize: '0.8rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Contraseña
-              </label>
-              <div style={{ position: 'relative' }}>
-                <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }}>
-                  <Lock size={18} />
-                </span>
-                <input 
-                  type="password" 
-                  className="form-input" 
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  style={{
-                    backgroundColor: 'var(--color-surface)',
-                    border: '1px solid var(--color-border)',
-                    color: 'var(--color-text-main)',
-                    paddingLeft: '40px'
-                  }}
-                  required 
-                  disabled={loading}
-                />
-              </div>
-            </div>
-
-            {/* Submit Button */}
-            <button 
-              type="submit" 
-              className="btn btn-primary" 
-              style={{ 
-                marginTop: '0.5rem', 
-                padding: '0.75rem', 
-                fontSize: '1rem',
-                backgroundColor: 'var(--color-primary)',
-                color: 'var(--color-text-main)',
-                border: 'none',
-                width: '100%',
-                display: 'flex',
-                justifyContent: 'center',
-                gap: '0.5rem',
-                fontWeight: 600
-              }} 
-              disabled={loading}
-            >
-              {loading ? 'Iniciando sesión...' : (
-                <>
-                  Iniciar Sesión <ArrowRight size={18} />
-                </>
-              )}
-            </button>
-          </form>
-
-          {/* Divider */}
-          <div style={{ display: 'flex', alignItems: 'center', margin: '1.5rem 0', gap: '1rem' }}>
-            <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--color-border)' }}></div>
-            <span style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.05em' }}>o continuar con</span>
-            <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--color-border)' }}></div>
-          </div>
+          {/* Google Login Button */}
+          <button 
+            onClick={() => handleProviderLogin('google')}
+            disabled={loading}
+            style={{ 
+              padding: '0.875rem', 
+              fontSize: '1rem',
+              backgroundColor: '#ffffff',
+              color: '#1f1f1f',
+              border: 'none',
+              width: '100%',
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              gap: '0.75rem',
+              fontWeight: 600,
+              cursor: loading ? 'not-allowed' : 'pointer',
+              borderRadius: 'var(--radius-md)',
+              transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+              opacity: loading ? 0.7 : 1,
+              transform: 'scale(1)',
+              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+            }} 
+            onMouseOver={(e) => { if(!loading) { e.currentTarget.style.backgroundColor = '#f8f9fa'; e.currentTarget.style.transform = 'translateY(-2px)'; } }}
+            onMouseOut={(e) => { if(!loading) { e.currentTarget.style.backgroundColor = '#ffffff'; e.currentTarget.style.transform = 'translateY(0)'; } }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+              <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+              <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/>
+              <path d="M12 5.38c1.62 0 3.06.56 4.21 1.66l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+            </svg>
+            <span>Continuar con Google</span>
+          </button>
 
           {/* Microsoft Login Button */}
           <button 
-            type="button" 
-            onClick={handleMicrosoftLogin}
+            onClick={() => handleProviderLogin('microsoft')}
+            disabled={loading}
             style={{ 
-              padding: '0.75rem', 
-              fontSize: '0.95rem',
-              backgroundColor: 'var(--color-surface)',
+              padding: '0.875rem', 
+              fontSize: '1rem',
+              backgroundColor: 'var(--color-surface-hover)',
               color: 'var(--color-text-main)',
               border: '1px solid var(--color-border)',
               width: '100%',
@@ -277,23 +187,37 @@ const Login = () => {
               alignItems: 'center',
               gap: '0.75rem',
               fontWeight: 600,
-              cursor: 'pointer',
+              cursor: loading ? 'not-allowed' : 'pointer',
               borderRadius: 'var(--radius-md)',
-              transition: 'background-color 0.2s, border-color 0.2s'
+              transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+              opacity: loading ? 0.7 : 1,
+              transform: 'scale(1)'
             }} 
-            onMouseOver={(e) => { e.currentTarget.style.backgroundColor = 'var(--color-surface-hover)'; e.currentTarget.style.borderColor = 'var(--color-border)'; }}
-            onMouseOut={(e) => { e.currentTarget.style.backgroundColor = 'var(--color-surface)'; e.currentTarget.style.borderColor = 'var(--color-border)'; }}
-            disabled={loading}
+            onMouseOver={(e) => { if(!loading) { e.currentTarget.style.backgroundColor = 'var(--color-border)'; e.currentTarget.style.transform = 'translateY(-2px)'; } }}
+            onMouseOut={(e) => { if(!loading) { e.currentTarget.style.backgroundColor = 'var(--color-surface-hover)'; e.currentTarget.style.transform = 'translateY(0)'; } }}
           >
-            <svg width="18" height="18" viewBox="0 0 23 23" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ flexShrink: 0 }}>
-              <rect x="0" y="0" width="10.5" height="10.5" fill="#F25022"/>
-              <rect x="11.5" y="0" width="10.5" height="10.5" fill="#7FBA00"/>
-              <rect x="0" y="11.5" width="10.5" height="10.5" fill="#00A4EF"/>
-              <rect x="11.5" y="11.5" width="10.5" height="10.5" fill="#FFB900"/>
+            <svg width="20" height="20" viewBox="0 0 23 23" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="0" y="0" width="9.5" height="9.5" fill="#F25022"/>
+              <rect x="10.5" y="0" width="9.5" height="9.5" fill="#7FBA00"/>
+              <rect x="0" y="10.5" width="9.5" height="9.5" fill="#00A4EF"/>
+              <rect x="10.5" y="10.5" width="9.5" height="9.5" fill="#FFB900"/>
             </svg>
-            <span>{loading ? 'Cargando...' : 'Iniciar Sesión con Microsoft'}</span>
+            <span>Continuar con Microsoft</span>
           </button>
 
+          <div style={{ marginTop: '1rem', textAlign: 'center' }}>
+            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem', lineHeight: '1.5' }}>
+              Al iniciar sesión, aceptas nuestras políticas de seguridad y uso de datos corporativos.
+            </p>
+          </div>
+
+        </div>
+
+        <div style={{ textAlign: 'center', marginTop: '2rem' }}>
+          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+            ¿Problemas para acceder? <br /> 
+            <span style={{ color: 'var(--color-primary)', fontWeight: 600, cursor: 'pointer' }}>Contacta a Soporte IT</span>
+          </p>
         </div>
 
       </div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import { db, app } from '@devoluciones/compartido/nucleo/firebase';
+import { httpsCallable } from 'firebase/functions';
+import { db, app, functions } from '@devoluciones/compartido/nucleo/firebase';
 import { Check, X, Users, AlertCircle } from 'lucide-react';
 import LayoutBase from '@devoluciones/compartido/componentes/LayoutBase';
 
@@ -82,8 +82,6 @@ const AdminUsuarios = () => {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(null);
   const [error, setError] = useState('');
-  
-  const functions = getFunctions(app);
 
   useEffect(() => {
     const q = query(collection(db, 'usuarios'), where('rol', '==', 'PENDIENTE'));

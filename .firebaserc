@@ -5,11 +5,11 @@
   "targets": {
     "gestion-devoluciones-co": {
       "hosting": {
-        "devoluciones-publico": [
-          "cliente-site"
+        "cliente": [
+          "gestion-devoluciones-co"
         ],
-        "devoluciones-admin": [
-          "gestor-site"
+        "gestor": [
+          "gestion-devoluciones-admin"
         ]
       }
     }

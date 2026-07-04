@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { signOut } from 'firebase/auth';
-import { collection, doc, getDoc, onSnapshot, addDoc } from 'firebase/firestore';
-import { auth, db } from '@devoluciones/compartido/nucleo/firebase';
+import { collection, onSnapshot, addDoc } from 'firebase/firestore';
+import { db } from '@devoluciones/compartido/nucleo/firebase';
+import { useAuth } from '../auth/AuthProvider';
 import { 
   LogOut, Filter, Search, Calendar, RefreshCw, 
   Plus, CheckCircle2, AlertTriangle, FileText, 
@@ -14,8 +14,9 @@ import { CAUSAS_DEVOLUCION, GRUPOS_CAUSAS } from '@devoluciones/compartido/nucle
 import LayoutBase from '@devoluciones/compartido/componentes/LayoutBase';
 const Dashboard = () => {
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const { currentUser, userRole, loading: authLoading, logout } = useAuth();
+  const user = currentUser ? { ...currentUser, profile: { rol: userRole, nombre: currentUser.displayName, email: currentUser.email } } : null;
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [devoluciones, setDevoluciones] = useState([]);
@@ -29,42 +30,9 @@ const Dashboard = () => {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
-  // 1. Proteger Acceso y Verificar Rol (CA1)
+  // 1. Suscripción a Devoluciones (CA2)
   useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged(async (currentUser) => {
-      if (!currentUser) {
-        navigate('/login');
-      } else {
-        try {
-          const userDocRef = doc(db, 'usuarios', currentUser.uid);
-          const userDoc = await getDoc(userDocRef);
-          
-          if (userDoc.exists()) {
-            const userData = userDoc.data();
-            if (userData.rol === 'GESTOR' || userData.rol === 'ADMINISTRADOR') {
-              setUser({ ...currentUser, profile: userData });
-            } else {
-              await signOut(auth);
-              navigate('/login');
-            }
-          } else {
-            await signOut(auth);
-            navigate('/login');
-          }
-        } catch (err) {
-          console.error("Error al validar rol:", err);
-          await signOut(auth);
-          navigate('/login');
-        }
-      }
-      setAuthLoading(false);
-    });
-    return () => unsubscribe();
-  }, [navigate]);
-
-  // 2. Sincronización en Tiempo Real con Firestore (CA2 / onSnapshot)
-  useEffect(() => {
-    if (authLoading || !user) return;
+    if (authLoading || !user) return;;
 
     setLoading(true);
     const devolucionesRef = collection(db, 'devoluciones');
@@ -87,10 +55,10 @@ const Dashboard = () => {
 
   const handleLogout = async () => {
     try {
-      await signOut(auth);
+      await logout();
       navigate('/login');
-    } catch (err) {
-      console.error(err);
+    } catch (error) {
+      console.error('Error cerrando sesión', error);
     }
   };
 
@@ -212,6 +180,7 @@ const Dashboard = () => {
 
   return (
     <LayoutBase 
+      usuario={user}
       customHeaderLeft={
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <div style={{ padding: '0.5rem', backgroundColor: 'rgba(229, 9, 20, 0.1)', color: '#E50914', borderRadius: '10px' }}>
@@ -248,15 +217,6 @@ const Dashboard = () => {
               <Users size={16} /> Usuarios
             </button>
           )}
-          <div style={{ textAlign: 'right' }}>
-            <span style={{ fontSize: '0.875rem', fontWeight: 600, display: 'block', color: 'var(--color-text-main)' }}>
-              {user?.profile?.nombre || 'Gestor'}
-            </span>
-            <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', display: 'block' }}>
-              {user?.profile?.email || user?.email}
-            </span>
-          </div>
-          <div style={{ width: '1px', height: '30px', backgroundColor: 'var(--color-border)' }}></div>
           <button 
             onClick={handleLogout} 
             className="btn btn-outline" 

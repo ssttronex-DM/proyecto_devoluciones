@@ -139,9 +139,10 @@ const Registro = () => {
     try {
       // 1. Subir factura a Storage
       const facturaFileName = `${Date.now()}_factura_${cabecera.facturaFile.name}`;
-      const facturaRef = ref(storage, `facturas/${facturaFileName}`);
-      const facturaSnapshot = await uploadBytes(facturaRef, cabecera.facturaFile);
-      const facturaUrl = await getDownloadURL(facturaSnapshot.ref);
+      const facturaPath = `facturas/${facturaFileName}`;
+      const facturaRef = ref(storage, facturaPath);
+      await uploadBytes(facturaRef, cabecera.facturaFile, { contentType: cabecera.facturaFile.type });
+      const facturaUrl = facturaPath;
 
       // 2. Subir fotos de evidencias para cada producto
       const productosConUrls = [];
@@ -150,10 +151,10 @@ const Registro = () => {
         for (let i = 0; i < prod.fotos.length; i++) {
           const file = prod.fotos[i];
           const fotoFileName = `${Date.now()}_prod_${prod.id}_evidencia_${i}_${file.name}`;
-          const fotoRef = ref(storage, `evidencias/${fotoFileName}`);
-          const fotoSnapshot = await uploadBytes(fotoRef, file);
-          const downloadUrl = await getDownloadURL(fotoSnapshot.ref);
-          fotoUrls.push(downloadUrl);
+          const fotoPath = `evidencias/${fotoFileName}`;
+          const fotoRef = ref(storage, fotoPath);
+          await uploadBytes(fotoRef, file, { contentType: file.type });
+          fotoUrls.push(fotoPath);
         }
         productosConUrls.push({
           codigo: prod.codigo,
